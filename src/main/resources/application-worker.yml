@@ -1,0 +1,22 @@
+# TaskFlow Worker Node Profile (SPRING_PROFILES_ACTIVE=worker)
+# Dedicated to multi-lane queue polling, virtual thread execution, heartbeat emissions, and reaper duties.
+# HTTP Web server port is disabled (-1) to conserve network descriptors.
+
+server:
+  port: -1
+
+taskflow:
+  api:
+    enabled: false
+  worker:
+    enabled: true
+    concurrency: ${WORKER_CONCURRENCY:16}
+    poll-interval-ms: 1000
+    heartbeat-interval-seconds: 10
+    lease-duration-seconds: 30
+
+logging:
+  level:
+    com.taskflow.worker: INFO
+    com.taskflow.domain: INFO
+

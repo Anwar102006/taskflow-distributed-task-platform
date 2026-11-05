@@ -1,0 +1,18 @@
+# TaskFlow API Node Profile (SPRING_PROFILES_ACTIVE=api)
+# Dedicated to HTTP requests, input validation, authentication, and state transition requests.
+# Background polling and task execution are strictly disabled.
+
+server:
+  port: ${SERVER_PORT:8080}
+
+taskflow:
+  api:
+    enabled: true
+  worker:
+    enabled: false
+
+logging:
+  level:
+    com.taskflow.api: INFO
+    com.taskflow.application: INFO
+

@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: taskflow-platform
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: false
+        jdbc:
+          batch_size: 50
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+
+# TaskFlow Platform Subsystem Settings
+taskflow:
+  api:
+    enabled: true
+  worker:
+    enabled: false
+    concurrency: 16
+    poll-interval-ms: 1000
+    heartbeat-interval-seconds: 10
+    lease-duration-seconds: 30
+
