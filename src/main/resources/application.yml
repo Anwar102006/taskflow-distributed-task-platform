@@ -3,6 +3,9 @@ spring:
     name: taskflow-platform
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+  mvc:
+    problemdetails:
+      enabled: true
   jpa:
     open-in-view: false
     hibernate:
