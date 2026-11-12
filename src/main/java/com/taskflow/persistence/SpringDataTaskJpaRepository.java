@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -14,18 +15,20 @@ import java.util.UUID;
  */
 public interface SpringDataTaskJpaRepository extends JpaRepository<Task, UUID> {
 
+    Optional<Task> findByIdAndTenantId(UUID id, String tenantId);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = """
             WITH db_clock AS (SELECT CLOCK_TIMESTAMP() AS now_ts)
             INSERT INTO tasks (
                 id, task_type, status, priority_rank, priority, payload,
                 scheduled_at, timeout_seconds, retry_count, max_retries, next_attempt_number,
-                fencing_token, created_by, version, created_at, updated_at
+                fencing_token, created_by, tenant_id, created_by_key_id, version, created_at, updated_at
             )
             SELECT
                 :id, :taskType, :status, :priorityRank, :priority, CAST(:payload AS jsonb),
                 db_clock.now_ts, :timeoutSeconds, :retryCount, :maxRetries, :nextAttemptNumber,
-                :fencingToken, :createdBy, :version, db_clock.now_ts, db_clock.now_ts
+                :fencingToken, :createdBy, :tenantId, CAST(:createdByKeyId AS uuid), :version, db_clock.now_ts, db_clock.now_ts
             FROM db_clock
             """, nativeQuery = true)
     int insertWithDatabaseSchedule(
@@ -41,6 +44,8 @@ public interface SpringDataTaskJpaRepository extends JpaRepository<Task, UUID> {
             @Param("nextAttemptNumber") int nextAttemptNumber,
             @Param("fencingToken") long fencingToken,
             @Param("createdBy") String createdBy,
+            @Param("tenantId") String tenantId,
+            @Param("createdByKeyId") UUID createdByKeyId,
             @Param("version") long version
     );
 
@@ -50,12 +55,12 @@ public interface SpringDataTaskJpaRepository extends JpaRepository<Task, UUID> {
             INSERT INTO tasks (
                 id, task_type, status, priority_rank, priority, payload,
                 scheduled_at, timeout_seconds, retry_count, max_retries, next_attempt_number,
-                fencing_token, created_by, version, created_at, updated_at
+                fencing_token, created_by, tenant_id, created_by_key_id, version, created_at, updated_at
             )
             SELECT
                 :id, :taskType, :status, :priorityRank, :priority, CAST(:payload AS jsonb),
                 :scheduledAt, :timeoutSeconds, :retryCount, :maxRetries, :nextAttemptNumber,
-                :fencingToken, :createdBy, :version, db_clock.now_ts, db_clock.now_ts
+                :fencingToken, :createdBy, :tenantId, CAST(:createdByKeyId AS uuid), :version, db_clock.now_ts, db_clock.now_ts
             FROM db_clock
             """, nativeQuery = true)
     int insertWithExplicitSchedule(
@@ -72,6 +77,8 @@ public interface SpringDataTaskJpaRepository extends JpaRepository<Task, UUID> {
             @Param("nextAttemptNumber") int nextAttemptNumber,
             @Param("fencingToken") long fencingToken,
             @Param("createdBy") String createdBy,
+            @Param("tenantId") String tenantId,
+            @Param("createdByKeyId") UUID createdByKeyId,
             @Param("version") long version
     );
 }

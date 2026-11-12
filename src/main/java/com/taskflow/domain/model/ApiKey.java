@@ -94,6 +94,13 @@ public class ApiKey {
         return expiresAt == null || expiresAt.isAfter(now);
     }
 
+    /**
+     * Soft-revokes this API key.
+     */
+    public void revoke() {
+        this.isActive = false;
+    }
+
     public UUID getId() {
         return id;
     }

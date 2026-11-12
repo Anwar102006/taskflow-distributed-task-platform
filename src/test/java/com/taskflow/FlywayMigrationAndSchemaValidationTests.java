@@ -32,12 +32,12 @@ class FlywayMigrationAndSchemaValidationTests {
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    @DisplayName("Flyway executes V1 migration successfully and reaches current version")
+    @DisplayName("Flyway executes V1 and V2 migrations successfully and reaches current version 2")
     void flywayMigrationApplied() {
         var info = flyway.info();
         assertThat(info.current()).isNotNull();
-        assertThat(info.current().getVersion().getVersion()).isEqualTo("1");
-        assertThat(info.current().getDescription()).isEqualTo("initial schema");
+        assertThat(info.current().getVersion().getVersion()).isEqualTo("2");
+        assertThat(info.current().getDescription()).isEqualTo("add task tenant and api key ownership");
         assertThat(info.current().getState().isApplied()).isTrue();
     }
 
@@ -97,6 +97,8 @@ class FlywayMigrationAndSchemaValidationTests {
                 "lease_expires_at",
                 "fencing_token",
                 "created_by",
+                "tenant_id",
+                "created_by_key_id",
                 "version",
                 "created_at",
                 "updated_at"

@@ -42,6 +42,8 @@ public class JpaTaskRepositoryAdapter implements TaskRepository {
                     task.getNextAttemptNumber(),
                     task.getFencingToken(),
                     task.getCreatedBy(),
+                    task.getTenantId(),
+                    task.getCreatedByKeyId(),
                     task.getVersion()
             );
         } else {
@@ -59,6 +61,8 @@ public class JpaTaskRepositoryAdapter implements TaskRepository {
                     task.getNextAttemptNumber(),
                     task.getFencingToken(),
                     task.getCreatedBy(),
+                    task.getTenantId(),
+                    task.getCreatedByKeyId(),
                     task.getVersion()
             );
         }
@@ -79,5 +83,13 @@ public class JpaTaskRepositoryAdapter implements TaskRepository {
     public Optional<Task> findById(UUID taskId) {
         Objects.requireNonNull(taskId, "taskId cannot be null");
         return jpaRepository.findById(taskId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Task> findByIdAndTenantId(UUID taskId, String tenantId) {
+        Objects.requireNonNull(taskId, "taskId cannot be null");
+        Objects.requireNonNull(tenantId, "tenantId cannot be null");
+        return jpaRepository.findByIdAndTenantId(taskId, tenantId);
     }
 }

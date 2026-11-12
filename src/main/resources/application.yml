@@ -30,10 +30,12 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        include: health
   endpoint:
     health:
       show-details: when_authorized
+      roles:
+        - ADMIN
 
 # TaskFlow Platform Subsystem Settings
 taskflow:

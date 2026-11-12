@@ -3,6 +3,7 @@ package com.taskflow.api;
 import com.taskflow.api.dto.TaskSubmissionRequest;
 import com.taskflow.api.dto.TaskSubmissionResponse;
 import com.taskflow.api.mapper.TaskSubmissionMapper;
+import com.taskflow.application.TaskFlowPrincipal;
 import com.taskflow.application.TaskSubmissionCommand;
 import com.taskflow.application.TaskSubmissionResult;
 import com.taskflow.application.TaskSubmissionService;
@@ -10,6 +11,9 @@ import jakarta.validation.Valid;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,12 +41,19 @@ public class TaskController {
         this.taskSubmissionMapper = Objects.requireNonNull(taskSubmissionMapper, "taskSubmissionMapper cannot be null");
     }
 
+    @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN')")
     @PostMapping(
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public ResponseEntity<TaskSubmissionResponse> submitTask(@Valid @RequestBody TaskSubmissionRequest request) {
-        TaskSubmissionCommand command = taskSubmissionMapper.toCommand(request);
+    public ResponseEntity<TaskSubmissionResponse> submitTask(
+            @Valid @RequestBody TaskSubmissionRequest request,
+            @AuthenticationPrincipal TaskFlowPrincipal principal
+    ) {
+        if (principal == null) {
+            throw new AuthenticationCredentialsNotFoundException("Authenticated TaskFlowPrincipal is required");
+        }
+        TaskSubmissionCommand command = taskSubmissionMapper.toCommand(request, principal);
         TaskSubmissionResult result = taskSubmissionService.submitTask(command);
         TaskSubmissionResponse response = taskSubmissionMapper.toResponse(result);
 

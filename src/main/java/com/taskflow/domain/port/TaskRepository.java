@@ -30,5 +30,14 @@ public interface TaskRepository {
      * @return optional matching task
      */
     Optional<Task> findById(UUID taskId);
+
+    /**
+     * Retrieves a task strictly scoped to the specified tenant.
+     *
+     * @param taskId   unique task UUID
+     * @param tenantId owning tenant identifier
+     * @return optional matching task within the tenant
+     */
+    Optional<Task> findByIdAndTenantId(UUID taskId, String tenantId);
 }
 

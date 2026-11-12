@@ -38,7 +38,9 @@ public class TaskSubmissionService {
                 command.scheduledAt(),
                 command.timeoutSeconds(),
                 command.maxRetries(),
-                command.createdBy()
+                command.createdBy(),
+                command.tenantId(),
+                command.createdByKeyId()
         );
 
         Task persistedTask = taskRepository.persistNew(domainTask, useDatabaseClockForSchedule);

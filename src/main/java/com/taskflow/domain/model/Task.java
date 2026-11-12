@@ -81,6 +81,12 @@ public class Task {
     @Column(name = "created_by", nullable = false, length = 64)
     private String createdBy;
 
+    @Column(name = "tenant_id", nullable = false, length = 64)
+    private String tenantId;
+
+    @Column(name = "created_by_key_id")
+    private UUID createdByKeyId;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
@@ -109,6 +115,23 @@ public class Task {
             int maxRetries,
             String createdBy
     ) {
+        return create(taskType, priority, payload, scheduledAt, timeoutSeconds, maxRetries, createdBy, "default", null);
+    }
+
+    /**
+     * Factory constructor for creating a new authenticated, tenant-scoped Task submission.
+     */
+    public static Task create(
+            String taskType,
+            TaskPriority priority,
+            String payload,
+            Instant scheduledAt,
+            int timeoutSeconds,
+            int maxRetries,
+            String createdBy,
+            String tenantId,
+            UUID createdByKeyId
+    ) {
         if (taskType == null || taskType.isBlank()) {
             throw new DomainValidationException("taskType cannot be null or blank");
         }
@@ -117,6 +140,7 @@ public class Task {
         int safeTimeout = timeoutSeconds > 0 ? timeoutSeconds : 300;
         int safeMaxRetries = Math.max(0, maxRetries);
         String safeCreatedBy = (createdBy != null && !createdBy.isBlank()) ? createdBy : "SYSTEM";
+        String safeTenantId = (tenantId != null && !tenantId.isBlank()) ? tenantId : "default";
         String safePayload = (payload != null && !payload.isBlank()) ? payload : "{}";
 
         Task task = new Task();
@@ -137,6 +161,8 @@ public class Task {
         task.leaseExpiresAt = null;
         task.fencingToken = 0L;
         task.createdBy = safeCreatedBy;
+        task.tenantId = safeTenantId;
+        task.createdByKeyId = createdByKeyId;
         task.version = 0L;
         Instant now = Instant.now();
         task.createdAt = now;
@@ -332,6 +358,12 @@ public class Task {
                 throw new DomainValidationException("Terminal task cannot hold active lease parameters");
             }
         }
+        if (tenantId == null || tenantId.isBlank() || tenantId.length() > 64) {
+            throw new DomainValidationException("tenantId must be non-blank and at most 64 characters");
+        }
+        if (createdBy == null || createdBy.isBlank() || createdBy.length() > 64) {
+            throw new DomainValidationException("createdBy must be non-blank and at most 64 characters");
+        }
     }
 
     // --- Getters ---
@@ -402,6 +434,14 @@ public class Task {
 
     public String getCreatedBy() {
         return createdBy;
+    }
+
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    public UUID getCreatedByKeyId() {
+        return createdByKeyId;
     }
 
     public long getVersion() {

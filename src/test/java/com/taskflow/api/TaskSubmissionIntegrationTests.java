@@ -1,6 +1,8 @@
 package com.taskflow.api;
 
+import com.taskflow.application.ApiKeyService;
 import com.taskflow.domain.model.Task;
+import com.taskflow.domain.model.TaskFlowRole;
 import com.taskflow.domain.model.TaskPriority;
 import com.taskflow.domain.model.TaskStatus;
 import com.taskflow.domain.port.TaskRepository;
@@ -29,11 +31,13 @@ import tools.jackson.databind.json.JsonMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -74,12 +78,25 @@ class TaskSubmissionIntegrationTests {
     @Autowired
     private TransactionTemplate transactionTemplate;
 
+    @Autowired
+    private ApiKeyService apiKeyService;
+
     private MockMvc mockMvc;
+    private ApiKeyService.CreatedApiKeyResult clientKey;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .build();
         jdbcTemplate.execute("DELETE FROM tasks");
+        jdbcTemplate.execute("DELETE FROM api_keys");
+        clientKey = apiKeyService.createClientOrOperatorKey(new ApiKeyService.CreateApiKeyCommand(
+                "integration-client",
+                Set.of(TaskFlowRole.ROLE_CLIENT),
+                null,
+                "tenant-int"
+        ));
     }
 
     @Test
@@ -99,6 +116,7 @@ class TaskSubmissionIntegrationTests {
                 """;
 
         MvcResult result = mockMvc.perform(post("/api/v1/tasks")
+                        .header("X-API-Key", clientKey.apiKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isAccepted())
@@ -117,7 +135,7 @@ class TaskSubmissionIntegrationTests {
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 "SELECT id, task_type, status, priority, priority_rank, payload::text AS payload_text, "
                         + "scheduled_at, timeout_seconds, retry_count, max_retries, next_attempt_number, "
-                        + "fencing_token, created_by, version, created_at, updated_at "
+                        + "fencing_token, created_by, tenant_id, created_by_key_id, version, created_at, updated_at "
                         + "FROM tasks WHERE id = ?",
                 taskId
         );
@@ -131,7 +149,9 @@ class TaskSubmissionIntegrationTests {
         assertThat(((Number) row.get("max_retries")).intValue()).isEqualTo(4);
         assertThat(((Number) row.get("next_attempt_number")).intValue()).isEqualTo(1);
         assertThat(((Number) row.get("fencing_token")).longValue()).isEqualTo(0L);
-        assertThat(row.get("created_by")).isEqualTo("SYSTEM");
+        assertThat(row.get("created_by")).isEqualTo("integration-client");
+        assertThat(row.get("tenant_id")).isEqualTo("tenant-int");
+        assertThat(row.get("created_by_key_id")).isEqualTo(clientKey.keyId());
         assertThat(((Number) row.get("version")).longValue()).isEqualTo(0L);
 
         JsonNode persistedPayload = jsonMapper.readTree((String) row.get("payload_text"));
@@ -160,6 +180,7 @@ class TaskSubmissionIntegrationTests {
                 """;
 
         MvcResult result = mockMvc.perform(post("/api/v1/tasks")
+                        .header("X-API-Key", clientKey.apiKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isAccepted())
@@ -197,6 +218,7 @@ class TaskSubmissionIntegrationTests {
                 """;
 
         MvcResult result = mockMvc.perform(post("/api/v1/tasks")
+                        .header("X-API-Key", clientKey.apiKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isAccepted())
@@ -227,6 +249,7 @@ class TaskSubmissionIntegrationTests {
     @DisplayName("Invalid requests are rejected by full Spring MVC stack with RFC 7807 ProblemDetail and zero DB writes")
     void invalidRequestsProduceProblemDetailAndDoNotPersist() throws Exception {
         mockMvc.perform(post("/api/v1/tasks")
+                        .header("X-API-Key", clientKey.apiKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

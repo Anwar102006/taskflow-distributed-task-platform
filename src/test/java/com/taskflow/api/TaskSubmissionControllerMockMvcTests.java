@@ -1,11 +1,15 @@
 package com.taskflow.api;
 
 import com.taskflow.api.mapper.TaskSubmissionMapper;
+import com.taskflow.application.TaskFlowPrincipal;
 import com.taskflow.application.TaskSubmissionCommand;
 import com.taskflow.application.TaskSubmissionResult;
 import com.taskflow.application.TaskSubmissionService;
+import com.taskflow.domain.model.TaskFlowRole;
 import com.taskflow.domain.model.TaskPriority;
 import com.taskflow.domain.model.TaskStatus;
+import com.taskflow.infrastructure.security.ApiKeyAuthenticationToken;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,12 +23,16 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.http.converter.json.ProblemDetailJacksonMixin;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,11 +73,28 @@ class TaskSubmissionControllerMockMvcTests {
         TaskController controller = new TaskController(taskSubmissionService, mapper);
         GlobalExceptionHandler exceptionHandler = new GlobalExceptionHandler();
 
+        TaskFlowPrincipal testPrincipal = new TaskFlowPrincipal(
+                UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
+                "0123456789ab",
+                "test-client",
+                "default",
+                Set.of(TaskFlowRole.ROLE_CLIENT)
+        );
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new ApiKeyAuthenticationToken(testPrincipal));
+        SecurityContextHolder.setContext(context);
+
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(exceptionHandler)
                 .setValidator(validator)
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(jsonMapper))
                 .build();
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test

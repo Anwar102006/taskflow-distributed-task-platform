@@ -2,6 +2,8 @@ package com.taskflow.api;
 
 import com.taskflow.domain.exception.DomainValidationException;
 import com.taskflow.domain.exception.InvalidStateTransitionException;
+import com.taskflow.domain.exception.ResourceNotFoundException;
+import com.taskflow.domain.exception.SelfRevocationNotAllowedException;
 import jakarta.persistence.PersistenceException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -17,12 +19,15 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import tools.jackson.core.JacksonException;
 
@@ -47,6 +52,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final URI MALFORMED_REQUEST_TYPE = URI.create("urn:taskflow:problem:malformed-request");
     private static final URI DOMAIN_VALIDATION_TYPE = URI.create("urn:taskflow:problem:domain-validation-error");
     private static final URI INVALID_STATE_TYPE = URI.create("urn:taskflow:problem:invalid-state-transition");
+    private static final URI RESOURCE_NOT_FOUND_TYPE = URI.create("urn:taskflow:problem:not-found");
+    private static final URI SELF_REVOCATION_TYPE = URI.create("urn:taskflow:problem:self-revocation-not-allowed");
+    private static final URI UNAUTHORIZED_TYPE = URI.create("urn:taskflow:problem:unauthorized");
+    private static final URI FORBIDDEN_TYPE = URI.create("urn:taskflow:problem:forbidden");
     private static final URI PERSISTENCE_FAILURE_TYPE = URI.create("urn:taskflow:problem:persistence-failure");
     private static final URI PERSISTENCE_UNAVAILABLE_TYPE = URI.create("urn:taskflow:problem:persistence-unavailable");
     private static final URI INTERNAL_ERROR_TYPE = URI.create("urn:taskflow:problem:internal-error");
@@ -152,6 +161,91 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 URI.create(request.getRequestURI())
         );
         return ResponseEntity.status(HttpStatus.CONFLICT)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleResourceNotFound(
+            ResourceNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = createProblem(
+                HttpStatus.NOT_FOUND,
+                RESOURCE_NOT_FOUND_TYPE,
+                "Resource Not Found",
+                "Requested resource was not found.",
+                URI.create(request.getRequestURI())
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
+    @ExceptionHandler(SelfRevocationNotAllowedException.class)
+    public ResponseEntity<ProblemDetail> handleSelfRevocation(
+            SelfRevocationNotAllowedException ex,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = createProblem(
+                HttpStatus.CONFLICT,
+                SELF_REVOCATION_TYPE,
+                "Self-Revocation Not Allowed",
+                ex.getMessage(),
+                URI.create(request.getRequestURI())
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ProblemDetail> handleAuthenticationFailure(
+            AuthenticationException ex,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = createProblem(
+                HttpStatus.UNAUTHORIZED,
+                UNAUTHORIZED_TYPE,
+                "Unauthorized",
+                "Authentication with a valid X-API-Key credential is required.",
+                URI.create(request.getRequestURI())
+        );
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> handleAccessDenied(
+            AccessDeniedException ex,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = createProblem(
+                HttpStatus.FORBIDDEN,
+                FORBIDDEN_TYPE,
+                "Forbidden",
+                "You do not have permission to perform this operation.",
+                URI.create(request.getRequestURI())
+        );
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ProblemDetail> handleMethodArgumentTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = createProblem(
+                HttpStatus.BAD_REQUEST,
+                VALIDATION_ERROR_TYPE,
+                "Invalid Request Parameter",
+                String.format("Parameter '%s' has an invalid format.", ex.getName()),
+                URI.create(request.getRequestURI())
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem);
     }
@@ -262,6 +356,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case "scheduledAt" -> "scheduledAt must be a valid ISO-8601 timestamp with timezone offset";
             case "timeoutSeconds" -> "timeoutSeconds must be a valid positive integer";
             case "maxRetries" -> "maxRetries must be a valid non-negative integer";
+            case "clientName" -> "clientName is required and must be a nonblank string (max 128 characters)";
+            case "roles" -> "roles must be a non-empty array of valid role names (ROLE_CLIENT or ROLE_OPERATOR)";
+            case "expiresAt" -> "expiresAt must be a valid ISO-8601 timestamp with timezone offset";
             default -> String.format("Field '%s' has an invalid value format", fieldName);
         };
     }

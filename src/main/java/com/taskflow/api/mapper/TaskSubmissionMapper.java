@@ -2,6 +2,7 @@ package com.taskflow.api.mapper;
 
 import com.taskflow.api.dto.TaskSubmissionRequest;
 import com.taskflow.api.dto.TaskSubmissionResponse;
+import com.taskflow.application.TaskFlowPrincipal;
 import com.taskflow.application.TaskSubmissionCommand;
 import com.taskflow.application.TaskSubmissionResult;
 import com.taskflow.domain.model.TaskPriority;
@@ -17,14 +18,16 @@ import java.util.Objects;
 @Component
 public class TaskSubmissionMapper {
 
+    private static final int TASK_CREATED_BY_MAX_LENGTH = 64;
     private final JsonMapper jsonMapper;
 
     public TaskSubmissionMapper(JsonMapper jsonMapper) {
         this.jsonMapper = Objects.requireNonNull(jsonMapper, "jsonMapper cannot be null");
     }
 
-    public TaskSubmissionCommand toCommand(TaskSubmissionRequest request) {
+    public TaskSubmissionCommand toCommand(TaskSubmissionRequest request, TaskFlowPrincipal principal) {
         Objects.requireNonNull(request, "request cannot be null");
+        Objects.requireNonNull(principal, "principal cannot be null");
 
         TaskPriority priority = TaskPriority.parse(request.priority());
         String payloadJson = jsonMapper.writeValueAsString(request.payload());
@@ -43,8 +46,20 @@ public class TaskSubmissionMapper {
                 scheduledAt,
                 timeoutSeconds,
                 maxRetries,
-                TaskSubmissionCommand.DEFAULT_CREATED_BY
+                normalizeCreatedBy(principal.clientName()),
+                principal.tenantId(),
+                principal.keyId()
         );
+    }
+
+    private static String normalizeCreatedBy(String clientName) {
+        if (clientName == null || clientName.isBlank()) {
+            return TaskSubmissionCommand.DEFAULT_CREATED_BY;
+        }
+        String trimmed = clientName.trim();
+        return trimmed.length() <= TASK_CREATED_BY_MAX_LENGTH
+                ? trimmed
+                : trimmed.substring(0, TASK_CREATED_BY_MAX_LENGTH);
     }
 
     public TaskSubmissionResponse toResponse(TaskSubmissionResult result) {
