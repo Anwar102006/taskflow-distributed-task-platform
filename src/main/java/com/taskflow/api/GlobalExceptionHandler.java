@@ -356,7 +356,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case "scheduledAt" -> "scheduledAt must be a valid ISO-8601 timestamp with timezone offset";
             case "timeoutSeconds" -> "timeoutSeconds must be a valid positive integer";
             case "maxRetries" -> "maxRetries must be a valid non-negative integer";
-            case "clientName" -> "clientName is required and must be a nonblank string (max 128 characters)";
+            case "clientName" -> "clientName is required and must be a nonblank string (max 64 characters)";
             case "roles" -> "roles must be a non-empty array of valid role names (ROLE_CLIENT or ROLE_OPERATOR)";
             case "expiresAt" -> "expiresAt must be a valid ISO-8601 timestamp with timezone offset";
             default -> String.format("Field '%s' has an invalid value format", fieldName);

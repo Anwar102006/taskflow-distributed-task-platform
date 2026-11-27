@@ -47,4 +47,3 @@ taskflow:
     poll-interval-ms: 1000
     heartbeat-interval-seconds: 10
     lease-duration-seconds: 30
-

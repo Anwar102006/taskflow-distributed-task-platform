@@ -166,8 +166,8 @@ public class ApiKeyService {
             throw new DomainValidationException("clientName cannot be null or blank");
         }
         String trimmed = clientName.trim();
-        if (trimmed.length() > 128) {
-            throw new DomainValidationException("clientName cannot exceed 128 characters");
+        if (trimmed.length() > 64) {
+            throw new DomainValidationException("clientName cannot exceed 64 characters");
         }
         return trimmed;
     }

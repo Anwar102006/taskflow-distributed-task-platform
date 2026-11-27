@@ -118,5 +118,53 @@ class ApiKeyServiceTests {
         assertThat(result.roles()).containsExactly(TaskFlowRole.ROLE_ADMIN);
         assertThat(result.apiKey()).startsWith("tf_live_");
     }
+
+    @Test
+    @DisplayName("Client name of exact 64 characters is accepted and persisted without modification")
+    void exact64CharClientNameIsPersistedWithoutTruncation() {
+        when(apiKeyRepository.persistNew(any(ApiKey.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        String exact64Name = "a".repeat(64);
+        ApiKeyService.CreatedApiKeyResult result = apiKeyService.createClientOrOperatorKey(
+                new ApiKeyService.CreateApiKeyCommand(
+                        exact64Name,
+                        Set.of(TaskFlowRole.ROLE_CLIENT),
+                        null,
+                        "tenant-acme"
+                )
+        );
+
+        assertThat(result.clientName()).isEqualTo(exact64Name);
+        assertThat(result.clientName().length()).isEqualTo(64);
+    }
+
+    @Test
+    @DisplayName("Client name exceeding 64 characters is rejected at API-key creation time")
+    void clientNameExceeding64CharsIsRejected() {
+        String name65 = "a".repeat(65);
+        assertThatThrownBy(() -> apiKeyService.createClientOrOperatorKey(
+                new ApiKeyService.CreateApiKeyCommand(
+                        name65,
+                        Set.of(TaskFlowRole.ROLE_CLIENT),
+                        null,
+                        "tenant-acme"
+                )
+        )).isInstanceOf(DomainValidationException.class)
+                .hasMessageContaining("clientName cannot exceed 64 characters");
+
+        verifyNoInteractions(apiKeyRepository);
+    }
+
+    @Test
+    @DisplayName("CLI admin provisioning rejects client name exceeding 64 characters")
+    void cliAdminProvisioningRejectsClientNameExceeding64Chars() {
+        String name65 = "admin-".concat("x".repeat(60)); // 66 chars
+        assertThatThrownBy(() -> apiKeyService.provisionAdminKey(name65, "default", null))
+                .isInstanceOf(DomainValidationException.class)
+                .hasMessageContaining("clientName cannot exceed 64 characters");
+
+        verifyNoInteractions(apiKeyRepository);
+    }
 }
 

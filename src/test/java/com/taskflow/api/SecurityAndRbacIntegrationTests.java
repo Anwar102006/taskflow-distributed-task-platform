@@ -383,5 +383,73 @@ class SecurityAndRbacIntegrationTests {
                         .header("X-API-Key", adminTenantB.apiKey()))
                 .andExpect(status().isNoContent());
     }
+
+    @Test
+    @DisplayName("Client name validation enforces 64-character limit at key creation (400) and preserves exact attribution without truncation")
+    void clientNameAttributionEnforces64CharsAndPreservesExactAttribution() throws Exception {
+        String name65 = "c".repeat(65);
+        String name64 = "k".repeat(64);
+
+        // 1. Client name exceeding 64 characters is rejected at API-key creation time with 400 Problem Details
+        mockMvc.perform(post("/api/v1/admin/api-keys")
+                        .header("X-API-Key", adminTenantA.apiKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("""
+                                {
+                                  "clientName": "%s",
+                                  "roles": ["ROLE_CLIENT"]
+                                }
+                                """, name65)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Validation Failed"))
+                .andExpect(jsonPath("$.errors[*].field", org.hamcrest.Matchers.hasItem("clientName")));
+
+        // 2. Exact 64-character client name is accepted and persisted without modification
+        MvcResult createResult = mockMvc.perform(post("/api/v1/admin/api-keys")
+                        .header("X-API-Key", adminTenantA.apiKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(String.format("""
+                                {
+                                  "clientName": "%s",
+                                  "roles": ["ROLE_CLIENT"]
+                                }
+                                """, name64)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.clientName").value(name64))
+                .andReturn();
+
+        JsonNode createdJson = jsonMapper.readTree(createResult.getResponse().getContentAsString());
+        UUID issuedKeyId = UUID.fromString(createdJson.get("keyId").asString());
+        String issuedPlaintextKey = createdJson.get("apiKey").asString();
+
+        String persistedClientName = jdbcTemplate.queryForObject(
+                "SELECT client_name FROM api_keys WHERE id = ?", String.class, issuedKeyId);
+        assertThat(persistedClientName).isEqualTo(name64);
+        assertThat(persistedClientName).hasSize(64);
+
+        // 3. Submitting a task with this key preserves exact attribution in tasks.created_by without silent truncation
+        MvcResult taskResult = mockMvc.perform(post("/api/v1/tasks")
+                        .header("X-API-Key", issuedPlaintextKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "taskType": "EXACT_ATTRIBUTION_CHECK",
+                                  "payload": {"audit": "exact"}
+                                }
+                                """))
+                .andExpect(status().isAccepted())
+                .andReturn();
+
+        UUID taskId = UUID.fromString(jsonMapper.readTree(taskResult.getResponse().getContentAsString()).get("taskId").asString());
+        Map<String, Object> taskRow = jdbcTemplate.queryForMap(
+                "SELECT created_by, tenant_id, created_by_key_id FROM tasks WHERE id = ?", taskId);
+
+        assertThat(taskRow.get("created_by")).isEqualTo(name64);
+        assertThat(((String) taskRow.get("created_by"))).hasSize(64);
+        assertThat(taskRow.get("tenant_id")).isEqualTo("tenant-a");
+        assertThat(taskRow.get("created_by_key_id")).isEqualTo(issuedKeyId);
+    }
 }
 

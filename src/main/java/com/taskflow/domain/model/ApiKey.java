@@ -72,6 +72,9 @@ public class ApiKey {
         if (clientName == null || clientName.isBlank()) {
             throw new DomainValidationException("clientName cannot be null or blank");
         }
+        if (clientName.length() > 64) {
+            throw new DomainValidationException("clientName cannot exceed 64 characters");
+        }
 
         ApiKey key = new ApiKey();
         key.id = UUID.randomUUID();

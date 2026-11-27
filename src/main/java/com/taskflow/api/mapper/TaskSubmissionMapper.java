@@ -18,7 +18,6 @@ import java.util.Objects;
 @Component
 public class TaskSubmissionMapper {
 
-    private static final int TASK_CREATED_BY_MAX_LENGTH = 64;
     private final JsonMapper jsonMapper;
 
     public TaskSubmissionMapper(JsonMapper jsonMapper) {
@@ -56,10 +55,7 @@ public class TaskSubmissionMapper {
         if (clientName == null || clientName.isBlank()) {
             return TaskSubmissionCommand.DEFAULT_CREATED_BY;
         }
-        String trimmed = clientName.trim();
-        return trimmed.length() <= TASK_CREATED_BY_MAX_LENGTH
-                ? trimmed
-                : trimmed.substring(0, TASK_CREATED_BY_MAX_LENGTH);
+        return clientName.trim();
     }
 
     public TaskSubmissionResponse toResponse(TaskSubmissionResult result) {

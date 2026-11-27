@@ -13,7 +13,7 @@ import java.util.List;
  */
 public record CreateApiKeyRequest(
         @NotBlank(message = "clientName is required and must not be blank")
-        @Size(max = 128, message = "clientName must not exceed 128 characters")
+        @Size(max = 64, message = "clientName must not exceed 64 characters")
         String clientName,
 
         @NotEmpty(message = "At least one role is required")
